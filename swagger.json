@@ -1,0 +1,198 @@
+{
+  "info": {
+    "title": "CashD Swagger API",
+    "version": "1.0.0",
+    "description": "CashD is a software platform enabling Contractors and Employees to access money from their Employers, on demand, after they have earned it."
+  },
+  "host": "localhost:4000",
+  "basePath": "/api/",
+  "swagger": "2.0",
+  "paths": {
+      "/users/getOTPCodeToRegister?email={email}&fullname={fullname}": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "parameters": [
+                    {
+                        "name": "email",
+                        "in": "path",
+                        "description": "",
+                        "required": true
+                    },
+                    {
+                        "name": "fullname",
+                        "in": "path",
+                        "description": "",
+                        "required": true
+                    }
+                ],
+                "summary": "Get OTP for registration flow",
+                "responses": {
+                    "200": {
+                        "success": true,
+                        "message": "Get OTP successfully"
+                    },
+                    "default": {
+                        "success": false,
+                        "message": "Can not connect to server. Try again!"
+                    }
+                }
+            }
+      },
+      "/users/enterOTPCodeToRegister": {
+        "post": {
+            "tags": [
+                "Users"
+            ],
+            "parameters": [
+                {
+                    "name": "email",
+                    "in": "body",
+                    "description": "",
+                    "required": true
+                },
+                {
+                    "name": "code",
+                    "in": "body",
+                    "description": "",
+                    "required": true
+                }
+            ],
+            "summary": "Verify email by OTP code",
+            "responses": {
+                "200": {
+                    "success": true,
+                    "message": "Verified email successfully"
+                },
+                "default": {
+                    "success": false,
+                    "message": "Can not connect to server. Try again!"
+                }
+            }
+        }
+      },
+      "/users/enterActivationCode": {
+        "post": {
+            "tags": [
+                "Users"
+            ],
+            "parameters": [
+                {
+                    "name": "email",
+                    "in": "body",
+                    "description": "",
+                    "required": true
+                },
+                {
+                    "name": "activation_code",
+                    "in": "body",
+                    "description": "",
+                    "required": true
+                }
+            ],
+            "summary": "Enter activation code to register employee account",
+            "responses": {
+                "200": {
+                    "success": true,
+                    "message": "Register employee successfully"
+                },
+                "default": {
+                    "success": false,
+                    "message": "Can not connect to server. Try again!"
+                }
+            }
+        }
+      },
+      "/addUser": {
+            "post": {
+                "tags": [
+                  "Users"
+                ],
+                "description": "Create new user in system",
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "body",
+                        "description": "User that we want to create",
+                        "schema": {
+                            "$ref": "#/definitions/User"
+                        }
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "New user is created",
+                        "schema": {
+                            "$ref": "#/definitions/User"
+                        }
+                    }
+                }
+            }
+      },
+      "/users/login": {
+        "post": {
+          "x-swagger-router-controller": "middleware-name1",
+          "operationId": "login",
+          "tags": ["/login"],
+          "description": "",
+          "parameters": [
+            {
+              "email": "dcmen@yopmail.com",
+              "password": "123456",
+              "time_offset": 25200000
+            }
+          ],
+          "responses": {
+              "200": {
+                "success": true,
+                "result": [],
+                "message": "Login successfully.",
+                "code": 200
+              },
+              "default": {
+                "success": false,
+                "result": [],
+                "message": "Login Failed.",
+                "code": 201
+              }
+          }
+        }
+      },
+      "/syncXeroTimesheets": {
+        "post": {
+          "x-swagger-router-controller": "middleware-name1",
+          "operationId": "syncXeroTimesheets",
+          "tags": ["/timesheets"],
+          "description": "",
+          "parameters": [
+            {
+              "start_date": "2019-10-01",
+              "end_date": "2019-10-31"
+            }
+          ],
+          "responses": {
+              "200": {
+                "success": true,
+                "result": [],
+                "message": "Sync successfully",
+                "code": 200
+              },
+              "default": {
+                "success": false,
+                "result": [],
+                "message": "Sync successfully",
+                "code": 201
+              }
+          }
+        }
+      }
+   },
+  "definitions": { },
+  "responses": { },
+  "parameters": { },
+  "securityDefinitions": { }
+}
