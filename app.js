@@ -97,7 +97,7 @@ app.use(function (req, res, next) {
     next(err);
 });
 
-// error handler
+// error handler general
 app.use(function (err, req, res, next) {
     return res.status(404).send({success: false, msg: 'Not Found API.'});
 });
