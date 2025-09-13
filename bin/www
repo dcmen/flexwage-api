@@ -1,5 +1,6 @@
 //#!/usr/bin/env node
-const ParameterStoreService = require("../service/parameterStoreService");
+//const ParameterStoreService = require("../service/parameterStoreService");
+require('dotenv').config();
 const debug = require('debug')('node-rest-auth:server');
 const http = require('http');
 const https = require('https');
@@ -16,32 +17,32 @@ const httpsOptions = {
 };
 
 (async () => {
-    try {
-        const parameterStoreInstance = ParameterStoreService.getInstance();
-        await parameterStoreInstance.getProperties();
-    } catch (e) {
-        console.log(e);
-    }
+    // try {
+    //     const parameterStoreInstance = ParameterStoreService.getInstance();
+    //     await parameterStoreInstance.getProperties();
+    // } catch (e) {
+    //     console.log(e);
+    // }
 
     const config = require('../config/config');
     
     console.log("Cluster is master: " + cluster.isMaster)
     console.log("Number of cpus: " + os.cpus().length)
 
-    if ( cluster.isMaster ) {
-        for ( var i = 0, coreCount = os.cpus().length ; i < coreCount ; i++ ) {
-            cluster.fork();
-        }
+    // if ( cluster.isMaster ) {
+    //     for ( var i = 0, coreCount = os.cpus().length ; i < coreCount ; i++ ) {
+    //         cluster.fork();
+    //     }
     
-        //When the 'lifecycle' of the Workers ends, the cluster will generate an 'exit' event that allows us to use them to add new Worker processes.
-        cluster.on( "exit",
-            function handleExit( worker, code, signal ) {
-                if (!worker.exitedAfterDisconnect ) {
-                    cluster.fork();
-                }
-            }
-        );
-    } else {
+    //     //When the 'lifecycle' of the Workers ends, the cluster will generate an 'exit' event that allows us to use them to add new Worker processes.
+    //     cluster.on( "exit",
+    //         function handleExit( worker, code, signal ) {
+    //             if (!worker.exitedAfterDisconnect ) {
+    //                 cluster.fork();
+    //             }
+    //         }
+    //     );
+    // } else {
 
         const app = require('../app');
         /**
@@ -101,7 +102,7 @@ const httpsOptions = {
         } catch (ex){
             console.log("Cannot migrate database!")
         }
-    }
+    // }
     /**
      * Normalize a port into a number, string, or false.
      */

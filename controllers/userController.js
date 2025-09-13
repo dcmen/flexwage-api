@@ -1,4 +1,5 @@
 "use strict";
+require('dotenv').config();
 var mongoose = require("mongoose");
 var Schema = mongoose.Schema;
 var passport = require("passport");

@@ -1,3 +1,4 @@
+require('dotenv').config();
 const { func, when } = require("joi");
 const mongoose = require("mongoose");
 const Enum = require('enum');

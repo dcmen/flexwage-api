@@ -1,9 +1,10 @@
+require('dotenv').config();
 const getConnectionString = (dbURL) => {
   // return 'mongodb://localhost:27017/cashd'
     return "mongodb+srv://" + process.env.EC2_DB_USER_NAME + ":" + process.env.EC2_DB_PASSWORD + "@" + dbURL + "?retryWrites=true&w=majority";
 }
 module.exports = {
-    'DB_URL': getConnectionString(process.env.DB_URL),
+    'DB_URL': process.env.DB_URL,
     'SENDGRID_APIKEY': process.env.SENDGRID_APIKEY,
     'MAILCHIMP_FROM_EMAIL': process.env.MAILCHIMP_FROM_EMAIL,
     'MONOOVA_API_KEY_TEST': process.env.MONOOVA_API_KEY_TEST,

@@ -1,3 +1,4 @@
+require('dotenv').config();
 const mongoose = require("mongoose");
 const RequestExternalApiService = require('./requestExternalApiService.js');
 const payPeriodService = require('../service/payPeriodService.js');

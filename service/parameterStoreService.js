@@ -1,3 +1,4 @@
+require('dotenv').config();
 const {SSMClient, GetParametersByPathCommand, GetParameterCommand} = require("@aws-sdk/client-ssm");
 /**
  * ParameterStoreService is a Singleton that is responsible for

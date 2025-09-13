@@ -1,3 +1,4 @@
+require('dotenv').config();
 const passport = require("passport");
 const jwt = require("jsonwebtoken");
 const TOKEN_EXPIRES_IN = +process.env.MUMBA_CASHD_ACCESS_TOKEN_EXPIRATION_TIME;

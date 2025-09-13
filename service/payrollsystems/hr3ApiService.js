@@ -1,3 +1,4 @@
+require('dotenv').config();
 const HR3_URL = process.env.HR3_API_URL;
 const REQUEST_USER_AUTHORISED = "/api/v1-0/RequestUserAuthorised";
 const REQUEST_SESSION_TOKEN = "/api/v1-0/RequestSessionToken";

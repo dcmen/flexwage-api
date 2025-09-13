@@ -1,3 +1,4 @@
+require('dotenv').config();
 const STEP8_RECKON_TRIAL_EMAIL_SUBJECT = "Information about CashD for your employees";
 const EMAIL_SUBJECT_SENT_TO_NOTIFY_CASHD_ABOUT_NEW_REGISTRATION = "A New Reckon Employer Has Registered";
 const NOMINATED_EMAIL_SUBJECT = "CashD Reckon Trial";

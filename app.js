@@ -1,3 +1,4 @@
+require('dotenv').config();
 var express = require('express');
 var path = require('path');
 var cors = require('cors');
@@ -15,16 +16,16 @@ const rateLimit = require('express-rate-limit');
 const xss = require('xss-clean');
 // const logResponseBody = require('./utils/logReqRes');
 
-mongoose.connect(config.DB_URL, {
-    useFindAndModify: false,
-    useCreateIndex: true,
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-}, async () => {
-    await Deputy_Timesheet.syncIndexes()
-});
+// mongoose.connect(config.DB_URL, {
+//     useFindAndModify: false,
+//     useCreateIndex: true,
+//     useNewUrlParser: true,
+//     useUnifiedTopology: true
+// }, async () => {
+//     await Deputy_Timesheet.syncIndexes()
+// });
 
-// mongoose.connect(config.DB_URL, { useCreateIndex: true, useNewUrlParser: true, useUnifiedTopology: true, useFindAndModify: false });
+mongoose.connect(config.DB_URL);
 
 var cashDRoutes = require('./routes/cashDRoutes');
 var usersRoutes = require('./routes/usersRoutes');
