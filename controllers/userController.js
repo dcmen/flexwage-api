@@ -284,465 +284,320 @@ exports.getPayrollAccessToken = async function (req, res) {
     });
 }
 
-exports.signup = async function (req, res) {
-    var isNewCompany = 0;
-    var newCompany = null;
-    var companyObjectReturn = null;
-    if (req.body.is_new_company) {
-        if (req.body.system_id == null) {
-            return res.status(400).json({
-                success: false,
-                result: null,
-                message: 'The field "system_id" is required.',
-                code: 400,
-                errorCode: "REGISTER_REQUIRE_SYSTEM_ID",
-            });
+// --- Signup helpers (validation, build user, resolve company, tokens) ---
+
+function sendSignupError(res, status, message, errorCode) {
+    return res.status(status).json({
+        success: false,
+        result: null,
+        message,
+        code: status,
+        errorCode: errorCode || null,
+    });
+}
+
+async function validateSignupInput(req) {
+    const body = req.body;
+    const isNewCompany = body.is_new_company;
+
+    if (isNewCompany) {
+        if (body.system_id == null) {
+            return { message: 'The field "system_id" is required.', errorCode: "REGISTER_REQUIRE_SYSTEM_ID" };
         }
-        isNewCompany = req.body.is_new_company;
-        if (req.body.new_company) {
-            newCompany = req.body.new_company;
-            if (newCompany.abn == null) {
-                return res.status(400).json({
-                    success: false,
-                    result: null,
-                    message: 'The field "new_company.abn" is required.',
-                    code: 400,
-                    errorCode: "REGISTER_REQUIRE_ABN_COMPANY",
-                });
-            }
-            if (newCompany.company_name == null) {
-                return res.status(400).json({
-                    success: false,
-                    result: null,
-                    message: 'The field "new_company.company_name" is required.',
-                    code: 400,
-                    errorCode: "REGISTER_REQUIRE_COMPANY_NAME",
-                });
-            }
-            if (newCompany.address == null) {
-                return res.status(400).json({
-                    success: false,
-                    result: null,
-                    message: 'The field "new_company.address" is required.',
-                    code: 400,
-                    errorCode: "REGISTER_REQUIRE_COMPANY_ADDRESS",
-                });
-            }
-        } else {
-            return res.status(400).json({
-                success: false,
-                result: null,
-                message: 'The field "new_company" is required.',
-                code: 400,
-                errorCode: "REGISTER_REQUIRE_NEW_COMPANY",
-            });
+        const newCompany = body.new_company;
+        if (!newCompany) {
+            return { message: 'The field "new_company" is required.', errorCode: "REGISTER_REQUIRE_NEW_COMPANY" };
+        }
+        if (newCompany.abn == null) {
+            return { message: 'The field "new_company.abn" is required.', errorCode: "REGISTER_REQUIRE_ABN_COMPANY" };
+        }
+        if (newCompany.company_name == null) {
+            return { message: 'The field "new_company.company_name" is required.', errorCode: "REGISTER_REQUIRE_COMPANY_NAME" };
+        }
+        if (newCompany.address == null) {
+            return { message: 'The field "new_company.address" is required.', errorCode: "REGISTER_REQUIRE_COMPANY_ADDRESS" };
         }
     }
-    if (!req.body.first_name) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: 'The field "first_name" is required.',
-            code: 400,
-            errorCode: "REGISTER_REQUIRE_FIRSTNAME",
-        });
-    }
-    if (!req.body.last_name) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: 'The field "last_name" is required.',
-            code: 400,
-            errorCode: "REGISTER_REQUIRE_LASTNAME",
-        });
-    }
-    if (!req.body.email) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: 'The field "email" is required.',
-            code: 400,
-            errorCode: "REGISTER_REQUIRE_EMAIL",
-        });
-    }
-    if (!validateEmail(req.body.email)) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: "Your email is invalid.",
-            code: 400,
-            errorCode: "REGISTER_INVALID_EMAIL",
-        });
-    }
-    if (!req.body.mobile) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: 'The field "mobile" is required.',
-            code: 400,
-            errorCode: "REGISTER_INVALID_MOBILE",
-        });
-    }
-    if (!req.body.device_id) {
-        return res.status(400).json({
-            success: false,
-            result: null,
-            message: 'The field "device_id" is required.',
-            code: 400,
-            errorCode: "REGISTER_REQUIRE_DEVICE_ID",
-        });
+
+    const requiredFields = [
+        { key: "first_name", message: 'The field "first_name" is required.', errorCode: "REGISTER_REQUIRE_FIRSTNAME" },
+        { key: "last_name", message: 'The field "last_name" is required.', errorCode: "REGISTER_REQUIRE_LASTNAME" },
+        { key: "email", message: 'The field "email" is required.', errorCode: "REGISTER_REQUIRE_EMAIL" },
+        { key: "mobile", message: 'The field "mobile" is required.', errorCode: "REGISTER_INVALID_MOBILE" },
+        { key: "device_id", message: 'The field "device_id" is required.', errorCode: "REGISTER_REQUIRE_DEVICE_ID" },
+    ];
+    for (const { key, message, errorCode } of requiredFields) {
+        if (!body[key]) return { message, errorCode };
     }
 
-    if (req.body.registration_code) {
-        await RegistrationModel.findOneAndRemove({
-            registration_code: req.body.registration_code,
-        });
+    if (!(await validateEmail(body.email))) {
+        return { message: "Your email is invalid.", errorCode: "REGISTER_INVALID_EMAIL" };
     }
 
-    var password = randomCodePassword();
+    return null;
+}
 
-    var newUser = new User();
-    if (req.body.company_id) {
-        newUser.company_id = new mongoose.Types.ObjectId(req.body.company_id);
-    }
-    var mobileCountryCode = 61;
-    if (req.body.mobile_country_code != null) {
-        mobileCountryCode = req.body.mobile_country_code;
+function buildNewUserForSignup(req, password) {
+    const body = req.body;
+    const newUser = new User();
+
+    if (body.company_id) {
+        newUser.company_id = new mongoose.Types.ObjectId(body.company_id);
     }
 
-    newUser.first_name = req.body.first_name;
-    newUser.last_name = req.body.last_name;
-    (newUser.fullname =
-        req.body.first_name.trim() + " " + req.body.last_name.trim()),
-        (newUser.mobile = req.body.mobile);
+    const mobileCountryCode = body.mobile_country_code != null ? body.mobile_country_code : 61;
+    const fullname = body.first_name.trim() + " " + body.last_name.trim();
+
+    newUser.first_name = body.first_name;
+    newUser.last_name = body.last_name;
+    newUser.fullname = fullname;
+    newUser.mobile = body.mobile;
     newUser.mobile_country_code = mobileCountryCode;
-    newUser.email = req.body.email.toLowerCase();
+    newUser.email = body.email.toLowerCase();
     newUser.password = md5(password);
-    newUser.birth_date = req.body.birth_date;
-    newUser.address = req.body.address;
-    (newUser.address_line_1 = req.body.address_line_1
-        ? req.body.address_line_1
-        : null),
-        (newUser.address_line_2 = req.body.address_line_2
-            ? req.body.address_line_2
-            : null),
-        (newUser.address_line_3 = req.body.address_line_3
-            ? req.body.address_line_3
-            : null),
-        (newUser.address_line_city = req.body.address_line_city
-            ? req.body.address_line_city
-            : null),
-        (newUser.address_line_suburb_id = req.body.address_line_suburb_id
-            ? req.body.address_line_suburb_id
-            : null),
-        (newUser.address_line_state_id = req.body.address_line_state_id
-            ? req.body.address_line_state_id
-            : null),
-        (newUser.address_country_id = req.body.address_country_id
-            ? req.body.address_country_id
-            : null);
+    newUser.birth_date = body.birth_date;
+    newUser.address = body.address;
+    newUser.address_line_1 = body.address_line_1 || null;
+    newUser.address_line_2 = body.address_line_2 || null;
+    newUser.address_line_3 = body.address_line_3 || null;
+    newUser.address_line_city = body.address_line_city || null;
+    newUser.address_line_suburb_id = body.address_line_suburb_id || null;
+    newUser.address_line_state_id = body.address_line_state_id || null;
+    newUser.address_country_id = body.address_country_id || null;
 
-    if (req.body.role) {
-        newUser.role = req.body.role;
-    }
-    if (req.file && req.file.filename) {
-        newUser.avatar_path = req.file.filename;
-    }
+    if (body.role) newUser.role = body.role;
+    if (req.file && req.file.filename) newUser.avatar_path = req.file.filename;
 
-    //check email/mobile
-    var conditionUser = {
-        email: new RegExp("^" + req.body.email.toLowerCase() + "$", "i"),
-    };
-    var userObject = await User.findOne(conditionUser);
-    if (userObject != null) {
-        if (
-            req.body.system_cashd_code &&
-            req.body.system_company &&
-            req.body.system_company != null &&
-            req.body.system_company.system_company_id != null
-        ) {
-            var conditionSystem = {
-                code: req.body.system_cashd_code,
-            };
-            var system = await SystemModel.findOne(conditionSystem);
-            if (system != null) {
-                if(system.code == "HR3"){
-                    if(!req.body.system_company?.short_code){
-                        return res.status(400).json({
-                            success: false,
-                            result: null,
-                            message: 'The field "short_code" is required.',
-                            code: 400,
-                            errorCode: "REGISTER_REQUIRE_COMPANY_CODE",
-                        });
-                    }
-                }
-                var conditionCompany = {
-                    system_company_id: req.body.system_company.system_company_id,
-                    system_id: system._id,
-                };
-                if(system.code == "ASTUTE" || system.code == "HR3"){
-                    conditionCompany = {...conditionCompany, system_cm_cid: req.body.system_company.system_cm_cid}
-                }
+    return newUser;
+}
 
-                var dbCompany = await CompanyModel.findOne(conditionCompany);
+async function checkExistingUserConflict(req, existingUser) {
+    if (existingUser == null) return null;
 
-                if (dbCompany != null) {
-                    var conditionStaff = null;
-                    if (system.code == "DEPUTY") {
-                        conditionStaff = {
-                            company_id: dbCompany._id,
-                            system_user_id: req.body.system_user.system_user_id,
-                        };
-                    } else {
-                        conditionStaff = {
-                            company_id: dbCompany._id,
-                            system_user_id: req.body.system_user.system_user_id,
-                            user_id: userObject._id,
-                        };
-                    }
-                    var staffObject = await StaffModel.findOne(conditionStaff);
-                    if (staffObject != null) {
-                        if (system.code == "DEPUTY") {
-                            return res.status(400).json({
-                                success: false,
-                                result: null,
-                                message: "Deputy account should be linked a CashD user.",
-                                code: 400,
-                                errorCode: "REGISTER_DEPUTY_ACCOUNT_LINKED_ONE",
-                            });
-                        } else {
-                            return res.status(400).json({
-                                success: false,
-                                result: null,
-                                message: "All information is linked before.",
-                                code: 400,
-                                errorCode: "REGISTER_ACCOUNTS_LINKED",
-                            });
-                        }
-                    }
-                }
-            }
-        } else {
-            return res.status(400).json({
-                success: false,
-                result: null,
-                message: "Email already exists in system.",
-                code: 400,
-                errorCode: "REGISTER_EMAIL_EXISTS",
-            });
-        }
-    }
-
-    var staffEmployerFromOtherSystem = null;
-    if (
-        req.body.system_cashd_code &&
+    const hasSystemLink = req.body.system_cashd_code &&
         req.body.system_company &&
         req.body.system_company != null &&
-        req.body.system_company.system_company_id != null
-    ) {
-        //Is Deputy/Xero/Austute System
-        staffEmployerFromOtherSystem = await StaffController.syncEmployerOfSystem(
+        req.body.system_company.system_company_id != null;
+
+    if (!hasSystemLink) {
+        return { message: "Email already exists in system.", errorCode: "REGISTER_EMAIL_EXISTS" };
+    }
+
+    const system = await SystemModel.findOne({ code: req.body.system_cashd_code });
+    if (system == null) return null;
+
+    if (system.code === "HR3" && !req.body.system_company?.short_code) {
+        return { message: 'The field "short_code" is required.', errorCode: "REGISTER_REQUIRE_COMPANY_CODE" };
+    }
+
+    const conditionCompany = {
+        system_company_id: req.body.system_company.system_company_id,
+        system_id: system._id,
+    };
+    if (system.code === "ASTUTE" || system.code === "HR3") {
+        conditionCompany.system_cm_cid = req.body.system_company.system_cm_cid;
+    }
+
+    const dbCompany = await CompanyModel.findOne(conditionCompany);
+    if (dbCompany == null) return null;
+
+    const conditionStaff = system.code === "DEPUTY"
+        ? { company_id: dbCompany._id, system_user_id: req.body.system_user.system_user_id }
+        : { company_id: dbCompany._id, system_user_id: req.body.system_user.system_user_id, user_id: existingUser._id };
+    const staffObject = await StaffModel.findOne(conditionStaff);
+
+    if (staffObject != null) {
+        return system.code === "DEPUTY"
+            ? { message: "Deputy account should be linked a CashD user.", errorCode: "REGISTER_DEPUTY_ACCOUNT_LINKED_ONE" }
+            : { message: "All information is linked before.", errorCode: "REGISTER_ACCOUNTS_LINKED" };
+    }
+
+    return null;
+}
+
+async function resolveCompanyForSignup(req, isNewCompany, newCompany, newUser) {
+    const hasSystemLink = req.body.system_cashd_code &&
+        req.body.system_company &&
+        req.body.system_company != null &&
+        req.body.system_company.system_company_id != null;
+
+    if (hasSystemLink) {
+        const staffEmployerFromOtherSystem = await StaffController.syncEmployerOfSystem(
             req.body.system_cashd_code,
             req.body.system_company,
             req.body.system_user
         );
-        companyObjectReturn = staffEmployerFromOtherSystem.company_infor;
-    } else {
-        //Other system
-        if (!isNewCompany) {
-            if (req.body.staff_id) {
-                var conditionStaff = {
-                    _id: new mongoose.Types.ObjectId(req.body.staff_id),
-                };
-                var staffObject = await StaffModel.findOne(conditionStaff);
-                if (staffObject == null) {
-                    return res.status(400).json({
-                        success: false,
-                        result: null,
-                        message: "This staff not found.",
-                        code: 400,
-                        errorCode: "REGISTER_STAFF_NOT_FOUND",
-                    });
-                }
-                if (staffObject.user_id != null) {
-                    return res.status(400).json({
-                        success: false,
-                        result: null,
-                        message: "This staff is mapped to another users.",
-                        code: 400,
-                        errorCode: "REGISTER_STAFF_MAPPED_ANOTHER_USER",
-                    });
-                }
-            }
-            //check role -> Each company should have one employer
-            if (req.body.company_id) {
-                companyObjectReturn = await CompanyModel.findOne({
-                    _id: new mongoose.Types.ObjectId(req.body.company_id),
-                });
-            }
-            if (req.body.company_id && req.body.role && req.body.role == 1) {
-                var conditionStaff = {
-                    company_id: new mongoose.Types.ObjectId(req.body.company_id),
-                    role: 1,
-                };
-                var staffObject = await User.findOne(conditionStaff);
-                if (staffObject != null) {
-                    return res.status(400).json({
-                        success: false,
-                        result: null,
-                        message: "This company is mapped to another employer.",
-                        code: 400,
-                        errorCode: "REGISTER_COMPANY_MAPPED_ANOTHER_EMPLOYER",
-                    });
-                }
-            }
-        } else {
-            var abnOrNameOfCompany = await CompanyModel.findOne({
-                $or: [
-                    {abn: newCompany.abn.trim()},
-                    {name: new RegExp(newCompany.company_name, "i")},
-                ],
-            });
-            if (abnOrNameOfCompany != null) {
-                return res.status(400).json({
-                    success: false,
-                    result: null,
-                    message: "This ABN/Company Name of company already exists in system.",
-                    code: 400,
-                    errorCode: "REGISTER_NAME_OR_ABN_COMPANY_EXISTS",
-                });
-            }
+        return {
+            companyObjectReturn: staffEmployerFromOtherSystem.company_infor,
+            staffEmployerFromOtherSystem,
+            error: null,
+        };
+    }
 
-            //Add new company
-            var companies = await CompanyModel.find({})
-                .sort({created_date: -1})
-                .limit(1);
-            var code = 0;
-            if (companies.length > 0) {
-                code = companies[0].cashdid_code + 1;
+    if (!isNewCompany) {
+        if (req.body.staff_id) {
+            const staffObject = await StaffModel.findOne({ _id: new mongoose.Types.ObjectId(req.body.staff_id) });
+            if (staffObject == null) {
+                return { companyObjectReturn: null, staffEmployerFromOtherSystem: null, error: { message: "This staff not found.", errorCode: "REGISTER_STAFF_NOT_FOUND" } };
             }
-            var company = new CompanyModel();
-            company.company_name = newCompany.company_name;
-            company.abn = newCompany.abn;
-            company.address = newCompany.address;
-            company.suburb = newCompany.suburb;
-            company.city = newCompany.city;
-            company.state = newCompany.state;
-            company.postcode = newCompany.postcode;
-            company.cashdid_code = code;
-            company.system_id = new mongoose.Types.ObjectId(req.body.system_id);
-            var companyInfor = await company.save();
-            companyObjectReturn = companyInfor;
-
-            newUser.company_id = companyInfor._id;
-            newUser.role = 1;
-            company.created_date = new Date();
+            if (staffObject.user_id != null) {
+                return { companyObjectReturn: null, staffEmployerFromOtherSystem: null, error: { message: "This staff is mapped to another users.", errorCode: "REGISTER_STAFF_MAPPED_ANOTHER_USER" } };
+            }
         }
-    }
 
-    var user = null;
-    if (userObject == null) {
-        //Send password to mail
-        StaffController.sendMailEmployeeHasPassword(
-            req.body.email,
-            req.body.first_name + " " + req.body.last_name,
-            companyObjectReturn.company_name,
-            password
-        );
-        var user = await newUser.save();
-    } else {
-        StaffController.sendMailEmployeeNotHasPassword(
-            req.body.email,
-            req.body.first_name + " " + req.body.last_name,
-            companyObjectReturn.company_name
-        );
-        user = userObject;
-    }
-
-    if (user != null) {
-        //Save user_id to staff collection
-        if (!isNewCompany || staffEmployerFromOtherSystem != null) {
-            var staffId = new mongoose.Types.ObjectId(req.body.staff_id);
-            if (staffEmployerFromOtherSystem != null) {
-                staffId = staffEmployerFromOtherSystem._id;
-            }
-            await StaffModel.findOneAndUpdate(
-                {_id: staffId},
-                {
-                    $set: {
-                        user_id: user._id,
-                    },
-                }
-            );
-            user.staff_infor = staffEmployerFromOtherSystem;
-
-            //create token
-            var token = jwt.sign(user.toJSON(), config.SECRET_KEY, {
-                expiresIn: TOKEN_EXPIRES_IN,
-            });
-
-            var refreshToken = jwt.sign(
-                {user_id: user._id, device_id: req.body.device_id},
-                config.REFRESH_SECRET_KEY,
-                {
-                    expiresIn: 31536000, //1 Y
-                }
-            );
-            var appRefreshToken = await AppRefreshToken.findOne({
-                user_id: user._id,
-                device_id: req.body.device_id,
-            });
-            if (appRefreshToken != null) {
-                await AppRefreshToken.findOneAndUpdate(
-                    {_id: appRefreshToken._id},
-                    {
-                        $set: {
-                            value: "JWT " + refreshToken,
-                            last_value: "JWT " + refreshToken,
-                            updated_at: new Date(),
-                        },
-                    }
-                );
-            } else {
-                appRefreshToken = new AppRefreshToken();
-                appRefreshToken.user_id = user._id;
-                appRefreshToken.device_id = req.body.device_id;
-                appRefreshToken.value = "JWT " + refreshToken;
-                appRefreshToken.last_value = "JWT " + refreshToken;
-                appRefreshToken.updated_at = new Date();
-                appRefreshToken = await appRefreshToken.save();
-            }
-            var userObject = await processProfile(
-                user._id,
-                staffId,
-                companyObjectReturn._id,
-                null
-            );
-            return res.json({
-                success: true,
-                result: {
-                    token: "JWT " + token,
-                    refresh_token: refreshToken != null ? "JWT " + refreshToken : null,
-                    user: userObject,
-                },
-                message: "Successful created new user.",
-                code: 200,
-            });
-        } else {
-            user.company_infor = companyObjectReturn;
-            return res.json({
-                success: true,
-                result: user,
-                message: "Successful created new user.",
-                code: 200,
-            });
+        let companyObjectReturn = null;
+        if (req.body.company_id) {
+            companyObjectReturn = await CompanyModel.findOne({ _id: new mongoose.Types.ObjectId(req.body.company_id) });
         }
+
+        if (req.body.company_id && req.body.role === 1) {
+            const existingEmployer = await User.findOne({
+                company_id: new mongoose.Types.ObjectId(req.body.company_id),
+                role: 1,
+            });
+            if (existingEmployer != null) {
+                return { companyObjectReturn: null, staffEmployerFromOtherSystem: null, error: { message: "This company is mapped to another employer.", errorCode: "REGISTER_COMPANY_MAPPED_ANOTHER_EMPLOYER" } };
+            }
+        }
+
+        return { companyObjectReturn, staffEmployerFromOtherSystem: null, error: null };
     }
-    return res.status(400).json({
-        success: false,
-        result: null,
-        message: "Created new user unsuccessful.",
+
+    const abnOrNameOfCompany = await CompanyModel.findOne({
+        $or: [
+            { abn: newCompany.abn.trim() },
+            { name: new RegExp(newCompany.company_name, "i") },
+        ],
+    });
+    if (abnOrNameOfCompany != null) {
+        return { companyObjectReturn: null, staffEmployerFromOtherSystem: null, error: { message: "This ABN/Company Name of company already exists in system.", errorCode: "REGISTER_NAME_OR_ABN_COMPANY_EXISTS" } };
+    }
+
+    const companies = await CompanyModel.find({}).sort({ created_date: -1 }).limit(1);
+    const code = companies.length > 0 ? companies[0].cashdid_code + 1 : 0;
+    const company = new CompanyModel();
+    company.company_name = newCompany.company_name;
+    company.abn = newCompany.abn;
+    company.address = newCompany.address;
+    company.suburb = newCompany.suburb;
+    company.city = newCompany.city;
+    company.state = newCompany.state;
+    company.postcode = newCompany.postcode;
+    company.cashdid_code = code;
+    company.system_id = new mongoose.Types.ObjectId(req.body.system_id);
+    const companyInfor = await company.save();
+    company.created_date = new Date();
+
+    newUser.company_id = companyInfor._id;
+    newUser.role = 1;
+
+    return { companyObjectReturn: companyInfor, staffEmployerFromOtherSystem: null, error: null };
+}
+
+async function saveUserAndSendSignupEmail(newUser, existingUser, companyObjectReturn, password, body) {
+    const fullname = body.first_name + " " + body.last_name;
+    const companyName = companyObjectReturn ? companyObjectReturn.company_name : "";
+
+    if (existingUser == null) {
+        StaffController.sendMailEmployeeHasPassword(body.email, fullname, companyName, password);
+        return await newUser.save();
+    }
+    StaffController.sendMailEmployeeNotHasPassword(body.email, fullname, companyName);
+    return existingUser;
+}
+
+async function createSignupTokens(user, deviceId) {
+    const token = jwt.sign(user.toJSON(), config.SECRET_KEY, { expiresIn: TOKEN_EXPIRES_IN });
+    const refreshToken = jwt.sign(
+        { user_id: user._id, device_id: deviceId },
+        config.REFRESH_SECRET_KEY,
+        { expiresIn: 31536000 }
+    );
+    let appRefreshToken = await AppRefreshToken.findOne({ user_id: user._id, device_id: deviceId });
+    const tokenValue = "JWT " + refreshToken;
+    const updatedAt = new Date();
+    if (appRefreshToken != null) {
+        await AppRefreshToken.findOneAndUpdate(
+            { _id: appRefreshToken._id },
+            { $set: { value: tokenValue, last_value: tokenValue, updated_at: updatedAt } }
+        );
+    } else {
+        appRefreshToken = new AppRefreshToken();
+        appRefreshToken.user_id = user._id;
+        appRefreshToken.device_id = deviceId;
+        appRefreshToken.value = tokenValue;
+        appRefreshToken.last_value = tokenValue;
+        appRefreshToken.updated_at = updatedAt;
+        await appRefreshToken.save();
+    }
+    return { token, refreshToken };
+}
+
+exports.signup = async function (req, res) {
+    const validationError = await validateSignupInput(req);
+    if (validationError) {
+        return sendSignupError(res, 400, validationError.message, validationError.errorCode);
+    }
+
+    const isNewCompany = req.body.is_new_company || 0;
+    const newCompany = req.body.new_company || null;
+
+    if (req.body.registration_code) {
+        await RegistrationModel.findOneAndRemove({ registration_code: req.body.registration_code });
+    }
+
+    const password = randomCodePassword();
+    const newUser = buildNewUserForSignup(req, password);
+
+    const conditionUser = { email: new RegExp("^" + req.body.email.toLowerCase() + "$", "i") };
+    const existingUser = await User.findOne(conditionUser);
+
+    const conflictError = await checkExistingUserConflict(req, existingUser);
+    if (conflictError) {
+        return sendSignupError(res, 400, conflictError.message, conflictError.errorCode);
+    }
+
+    const { companyObjectReturn, staffEmployerFromOtherSystem, error: companyError } = await resolveCompanyForSignup(req, isNewCompany, newCompany, newUser);
+    if (companyError) {
+        return sendSignupError(res, 400, companyError.message, companyError.errorCode);
+    }
+
+    const user = await saveUserAndSendSignupEmail(newUser, existingUser, companyObjectReturn, password, req.body);
+    if (user == null) {
+        return sendSignupError(res, 400, "Created new user unsuccessful.", "REGISTER_FAILED");
+    }
+
+    const hasStaffLink = !isNewCompany || staffEmployerFromOtherSystem != null;
+    if (hasStaffLink) {
+        const staffId = staffEmployerFromOtherSystem != null
+            ? staffEmployerFromOtherSystem._id
+            : new mongoose.Types.ObjectId(req.body.staff_id);
+        await StaffModel.findOneAndUpdate(
+            { _id: staffId },
+            { $set: { user_id: user._id } }
+        );
+        user.staff_infor = staffEmployerFromOtherSystem;
+
+        const { token, refreshToken } = await createSignupTokens(user, req.body.device_id);
+        const userObject = await processProfile(user._id, staffId, companyObjectReturn._id, null);
+
+        return res.json({
+            success: true,
+            result: {
+                token: "JWT " + token,
+                refresh_token: refreshToken != null ? "JWT " + refreshToken : null,
+                user: userObject,
+            },
+            message: "Successful created new user.",
+            code: 200,
+        });
+    }
+
+    user.company_infor = companyObjectReturn;
+    return res.json({
+        success: true,
+        result: user,
+        message: "Successful created new user.",
         code: 200,
     });
 };
@@ -3901,7 +3756,7 @@ exports.refreshToken = async (req, res) => {
 exports.getSystems = async function (req, res) {
     return res.json({
         success: true,
-        result: await SystemModel.find(),
+        result: await SystemModel.find({ visible: true }).sort({ code_number: 1 }),
         message: "",
         code: 200,
     });

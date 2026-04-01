@@ -24,6 +24,10 @@ var SystemSchema = new Schema({
     created_date: {
         type: Date,
         default: new Date()
+    },
+    visible: {
+        type: Boolean,
+        default: false
     }
 });
 

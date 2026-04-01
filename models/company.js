@@ -266,6 +266,24 @@ var CompanySchema = new Schema({
     },
     language: {
         type: String
+    },
+    employee_central_connection_id: {
+        type: String
+    },
+    employee_central_passcode: {
+        type: String
+    },
+    timekeeping_connection_id: {
+        type: String
+    },
+    timekeeping_passcode: {
+        type: String
+    },
+    payroll_connection_id: {
+        type: String
+    },
+    payroll_passcode: {
+        type: String
     }
 });
 

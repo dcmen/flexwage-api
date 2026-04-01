@@ -341,6 +341,25 @@ exports.saveStaffsInfor = async function(req, res, next) {
       return res.status(400).json({success: false, result: null, msg: 'This user don\'t match to any company'});
   }
 
+  function pickCompanyIntegrationFields(src) {
+      if (!src) return {};
+      var sc = src;
+      var out = {};
+      function take(key, val) {
+          if (val !== undefined) out[key] = val;
+      }
+      take("employee_central_connection_id", sc.employee_central_connection_id ?? sc.employeeCentralConnectionId);
+      take("employee_central_passcode", sc.employee_central_passcode ?? sc.employeeCentralPasscode);
+      take("timekeeping_connection_id", sc.timekeeping_connection_id ?? sc.timekeepingConnectionId);
+      take("timekeeping_passcode", sc.timekeeping_passcode ?? sc.timekeepingPasscode);
+      take(
+          "payroll_connection_id",
+          sc.payroll_connection_id ?? sc.payrollConnectionId ?? sc.salary_connection_id ?? sc.salaryConnectionId
+      );
+      take("payroll_passcode", sc.payroll_passcode ?? sc.payrollPasscode ?? sc.salary_passcode ?? sc.salaryPasscode);
+      return out;
+  }
+
   async function syncEmployerOfSystem(systemCashDCode, systemCompany, systemUser){
       var staffToReturn = null
       var conditionSystem = {
@@ -361,6 +380,7 @@ exports.saveStaffsInfor = async function(req, res, next) {
 
       var dbCompany = null
       if(systemCompany != null) {
+        var integration = pickCompanyIntegrationFields(systemCompany);
         var conditionCompany = {
           "system_company_id": systemCompany.system_company_id,
           "system_id" : system._id
@@ -399,7 +419,8 @@ exports.saveStaffsInfor = async function(req, res, next) {
               email_company: systemCompany.email_company,
               phone_company: systemCompany.phone_company,
               mobile_company: systemCompany.mobile_company,
-              is_system_approve_process: system.code == "ASTUTE" ? true : false
+              is_system_approve_process: system.code == "ASTUTE" ? true : false,
+              ...integration
             });
             if (system.code === "KEYPAY") {
               newCompany.deduction_repayment_type = "ABA_FILE_VIA_PAYROLL_SYSTEM";
@@ -430,9 +451,12 @@ exports.saveStaffsInfor = async function(req, res, next) {
                     brands: systemCompany.brands,
                     email_company: systemCompany.email_company,
                     phone_company: systemCompany.phone_company,
-                    mobile_company: systemCompany.mobile_company
+                    mobile_company: systemCompany.mobile_company,
+                    ...integration
                   }
-              }); 
+              },
+              { new: true }
+              ); 
         }
         if(dbCompany != null) {
                 var userDBId = null
